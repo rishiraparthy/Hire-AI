@@ -11,7 +11,7 @@ function App() {
       <Route path="/" element={<Register />} />   {/* Default page */}
       <Route path="/home" element={<Home />} />
       <Route path="/recommendations" element={<Recommendations />} />
-      <Route path="/see-list" element={<SeeList />} />
+      <Route path="/seelist" element={<SeeList />} />
     </Routes>
   );
 }
