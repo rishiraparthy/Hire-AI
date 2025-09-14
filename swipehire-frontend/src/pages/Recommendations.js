@@ -3,13 +3,14 @@ import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { auth, db } from "../firebase";
 import { doc, getDoc, updateDoc, arrayUnion } from "firebase/firestore";
+import jobsData from "./genius_items.json"; // ✅ local dataset
 
 function Recommendations() {
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(false);
   const [userContext, setUserContext] = useState(null);
 
-  // 🔹 Fetch user profile from Firestore
+  // Load profile
   useEffect(() => {
     const fetchUserProfile = async () => {
       const user = auth.currentUser;
@@ -18,87 +19,108 @@ function Recommendations() {
         const docRef = doc(db, "users", user.uid);
         const snapshot = await getDoc(docRef);
         if (snapshot.exists()) {
+          console.log("📂 Loaded Firestore user profile:", snapshot.data());
           setUserContext(snapshot.data());
         }
       } catch (err) {
-        console.error("Error fetching user profile:", err);
+        console.error("❌ Error fetching user profile:", err);
       }
     };
     fetchUserProfile();
   }, []);
 
-  // 🔹 Fetch Recommendations
+  // Rank jobs locally
+  const rankJobs = (skills = [], resumeText = "") => {
+    if (!jobsData || jobsData.length === 0) return [];
+
+    const ranked = jobsData.map((job) => {
+      const jobSkills =
+        job.metadata.find((m) => m.name === "skills")?.value || "";
+      let score = 0;
+
+      // score by skills overlap
+      skills.forEach((s) => {
+        if (jobSkills.toLowerCase().includes(s.toLowerCase())) {
+          score += 2;
+        }
+      });
+
+      // score by resume keywords
+      resumeText.split(/\s+/).forEach((word) => {
+        if (jobSkills.toLowerCase().includes(word.toLowerCase())) {
+          score += 1;
+        }
+      });
+
+      return { ...job, score };
+    });
+
+    return ranked.sort((a, b) => b.score - a.score);
+  };
+
+  // Fetch recommendations locally
   const fetchRecommendations = async () => {
-    if (!userContext) return;
+    const user = auth.currentUser;
+    if (!user) return;
+
     setLoading(true);
     try {
-      const contextPayload = {
-        location: userContext.location || "Remote - USA",
-        salary_range: userContext.salary_range || "100000-150000",
-        preferred_remote: userContext.preferred_remote || "remote",
-        linkedin: userContext.linkedinText || userContext.linkedin || "",
-        skills: userContext.resumeText || userContext.skills || "",
-      };
+      const docRef = doc(db, "users", user.uid);
+      const snapshot = await getDoc(docRef);
+      if (!snapshot.exists()) {
+        console.warn("⚠️ No user profile found in Firestore");
+        return;
+      }
+      const freshContext = snapshot.data();
 
-      const res = await fetch(
-        "https://app.productgenius.io/hackathon/swipehire_ai/feed/user123",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: "Bearer f331e7f6-6c09-48a5-8132-8da378733077",
-          },
-          body: JSON.stringify({
-            item_of_interest: "job_1",
-            user_context: contextPayload,
-          }),
-        }
+      console.log("📄 Using context for local ranking:", freshContext);
+
+      const rankedJobs = rankJobs(
+        freshContext.skills || [],
+        freshContext.resumeText || ""
       );
 
-      const data = await res.json();
-      setJobs((data.cards || []).slice(0, 20));
+      console.log("🏆 Top ranked jobs:", rankedJobs.slice(0, 10));
+      setJobs(rankedJobs.slice(0, 20)); // show top 20
     } catch (err) {
-      console.error("Error fetching jobs:", err);
+      console.error("❌ Error fetching jobs:", err);
     } finally {
       setLoading(false);
     }
   };
 
-  // 🔹 Handle Swipe
+  // Swipe
   const handleSwipe = async (direction, job) => {
+    const user = auth.currentUser;
+    if (!user) return;
+
     if (direction === "right") {
-      const user = auth.currentUser;
-      if (!user) return;
       try {
         const userRef = doc(db, "users", user.uid);
-        await updateDoc(userRef, { seeList: arrayUnion(job) });
-        console.log("✅ Saved:", job.product.title);
+        await updateDoc(userRef, { seeList: arrayUnion(job.id) }); // ✅ save only job ID
+        console.log("✅ Saved job ID:", job.id);
       } catch (err) {
-        console.error("Error saving job:", err);
+        console.error("❌ Error saving job:", err);
       }
     } else {
-      console.log("❌ Discarded:", job.product.title);
+      console.log("❌ Discarded job:", job.title);
     }
+
+    // remove swiped job
     setJobs((prev) => prev.filter((j) => j.id !== job.id));
   };
 
   return (
     <div className="p-6 flex flex-col items-center">
-      <h1 className="text-xl font-bold mb-4">Swipe Jobs</h1>
+      <h1 className="text-xl font-bold mb-4">Swipe Jobs (Local Ranking)</h1>
 
       <button
         onClick={fetchRecommendations}
-        disabled={!userContext}
+        disabled={!auth.currentUser}
         className="bg-green-500 text-white px-4 py-2 rounded mb-6"
       >
-        {loading ? "Fetching..." : "Fetch Jobs"}
+        {loading ? "Ranking..." : "Get Local Recommendations"}
       </button>
-
-      {!userContext && (
-        <p className="mt-4 text-red-600">
-          ⚠️ Please upload resume & LinkedIn profile first.
-        </p>
-      )}
 
       <div className="relative w-full max-w-md h-[500px] flex items-center justify-center overflow-hidden">
         {jobs.map((job, index) => (
@@ -106,37 +128,20 @@ function Recommendations() {
             key={job.id || index}
             drag="x"
             dragConstraints={{ left: 0, right: 0 }}
-            onDragEnd={(event, info) => {
-              if (info.offset.x > 100) {
-                handleSwipe("right", job);
-              } else if (info.offset.x < -100) {
-                handleSwipe("left", job);
-              }
-            }}
-            initial={{ x: 0, opacity: 1 }}
-            animate={{ x: 0, opacity: 1 }}
-            className="absolute w-full h-full bg-white shadow-lg rounded-xl p-6 flex flex-col justify-between"
+            onDragEnd={(e, info) =>
+              info.offset.x > 100
+                ? handleSwipe("right", job)
+                : info.offset.x < -100 && handleSwipe("left", job)
+            }
+            className="absolute w-full h-full bg-white shadow-lg rounded-xl p-6"
             style={{ zIndex: jobs.length - index }}
           >
-            <h2 className="font-semibold text-lg">{job.product.title}</h2>
-            <p className="mt-2 text-sm flex-1">{job.product.summary}</p>
+            <h2 className="font-semibold text-lg">{job.title}</h2>
+            <p className="mt-2 text-sm">{job.description}</p>
             <p className="text-xs text-gray-600 mt-2">
-              {(job.product.attributes || [])
+              {(job.metadata || [])
                 .map((a) => `${a.name}: ${a.value}`)
                 .join(", ")}
-            </p>
-            {job.product.url && (
-              <a
-                href={job.product.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-blue-500 underline mt-2 text-sm"
-              >
-                View Job
-              </a>
-            )}
-            <p className="mt-4 text-center text-gray-500">
-              👈 Swipe left to discard | Swipe right to save 👉
             </p>
           </motion.div>
         ))}

@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from "react";
 import { auth, db } from "../firebase";
 import { doc, getDoc } from "firebase/firestore";
+import jobsData from "./genius_items.json"; // ✅ same local dataset
 
 function SeeList() {
   const [jobs, setJobs] = useState([]);
@@ -16,11 +17,20 @@ function SeeList() {
       try {
         const docRef = doc(db, "users", user.uid);
         const snapshot = await getDoc(docRef);
+
         if (snapshot.exists()) {
-          setJobs(snapshot.data().seeList || []);
+          const savedIds = snapshot.data().seeList || [];
+          console.log("📂 Saved job IDs:", savedIds);
+
+          // match IDs with local dataset
+          const matchedJobs = jobsData.filter((job) =>
+            savedIds.includes(job.id)
+          );
+
+          setJobs(matchedJobs);
         }
       } catch (err) {
-        console.error("Error fetching seeList:", err);
+        console.error("❌ Error fetching seeList:", err);
       } finally {
         setLoading(false);
       }
@@ -44,10 +54,12 @@ function SeeList() {
             key={job.id}
             className="p-4 border rounded mb-4 shadow bg-white"
           >
-            <h2 className="font-semibold">{job.product.title}</h2>
-            <p>{job.product.summary}</p>
+            <h2 className="font-semibold">{job.title}</h2>
+            <p className="text-sm">{job.description}</p>
             <a
-              href={job.product.url || "#"}
+              href={
+                job.metadata.find((m) => m.name === "external_url")?.value || "#"
+              }
               target="_blank"
               rel="noopener noreferrer"
               className="text-blue-500 text-sm underline"
