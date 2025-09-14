@@ -4,6 +4,11 @@ import { motion } from "framer-motion";
 import { auth, db } from "../firebase";
 import { doc, getDoc, updateDoc, arrayUnion } from "firebase/firestore";
 import jobsData from "./genius_items.json"; // ✅ local dataset
+import { Link } from "react-router-dom";
+
+<Link to="/seelist" className="text-blue-500 underline mt-4">
+  Go to My SeeList
+</Link>
 
 function Recommendations() {
   const [jobs, setJobs] = useState([]);
@@ -29,26 +34,38 @@ function Recommendations() {
     fetchUserProfile();
   }, []);
 
-  // Rank jobs locally
-  const rankJobs = (skills = [], resumeText = "") => {
+  // Enhanced ranking: role names first, then skills
+  const rankJobs = (skills = [], roles = []) => {
     if (!jobsData || jobsData.length === 0) return [];
+
+    const rolesLower = roles.map((r) => r.toLowerCase());
 
     const ranked = jobsData.map((job) => {
       const jobSkills =
         job.metadata.find((m) => m.name === "skills")?.value || "";
+      const jobTitle = job.title?.toLowerCase() || "";
+
       let score = 0;
 
-      // score by skills overlap
-      skills.forEach((s) => {
-        if (jobSkills.toLowerCase().includes(s.toLowerCase())) {
-          score += 2;
+      // 🔹 Priority 1: Exact role vs job title
+      rolesLower.forEach((role) => {
+        if (jobTitle.includes(role)) {
+          score += 10; // strong boost
         }
       });
 
-      // score by resume keywords
-      resumeText.split(/\s+/).forEach((word) => {
-        if (jobSkills.toLowerCase().includes(word.toLowerCase())) {
-          score += 1;
+      // 🔹 Priority 2: Partial role keyword match
+      const roleKeywords = ["engineer", "developer", "scientist", "analyst", "manager", "architect"];
+      roleKeywords.forEach((keyword) => {
+        if (jobTitle.includes(keyword) && rolesLower.some((r) => r.includes(keyword))) {
+          score += 5;
+        }
+      });
+
+      // 🔹 Priority 3: Skills overlap
+      skills.forEach((s) => {
+        if (jobSkills.toLowerCase().includes(s.toLowerCase())) {
+          score += 2;
         }
       });
 
@@ -77,7 +94,7 @@ function Recommendations() {
 
       const rankedJobs = rankJobs(
         freshContext.skills || [],
-        freshContext.resumeText || ""
+        freshContext.roles || [] // ✅ pass roles array instead of resume text
       );
 
       console.log("🏆 Top ranked jobs:", rankedJobs.slice(0, 10));
@@ -112,7 +129,7 @@ function Recommendations() {
 
   return (
     <div className="p-6 flex flex-col items-center">
-      <h1 className="text-xl font-bold mb-4">Swipe Jobs (Local Ranking)</h1>
+      <h1 className="text-xl font-bold mb-4">Swipe Jobs (Role + Skills Ranking)</h1>
 
       <button
         onClick={fetchRecommendations}

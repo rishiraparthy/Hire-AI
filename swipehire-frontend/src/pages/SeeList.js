@@ -1,11 +1,11 @@
 // src/pages/SeeList.js
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { auth, db } from "../firebase";
 import { doc, getDoc } from "firebase/firestore";
-import jobsData from "./genius_items.json"; // ✅ same local dataset
+import jobsData from "./genius_items.json"; // ✅ local dataset
 
 function SeeList() {
-  const [jobs, setJobs] = useState([]);
+  const [savedJobs, setSavedJobs] = useState([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -15,22 +15,22 @@ function SeeList() {
 
       setLoading(true);
       try {
-        const docRef = doc(db, "users", user.uid);
-        const snapshot = await getDoc(docRef);
+        const userRef = doc(db, "users", user.uid);
+        const snapshot = await getDoc(userRef);
 
         if (snapshot.exists()) {
-          const savedIds = snapshot.data().seeList || [];
-          console.log("📂 Saved job IDs:", savedIds);
+          const userData = snapshot.data();
+          const seeListIds = userData.seeList || [];
 
-          // match IDs with local dataset
-          const matchedJobs = jobsData.filter((job) =>
-            savedIds.includes(job.id)
+          // ✅ Only jobs that were right-swiped
+          const filteredJobs = jobsData.filter((job) =>
+            seeListIds.includes(job.id)
           );
 
-          setJobs(matchedJobs);
+          setSavedJobs(filteredJobs);
         }
       } catch (err) {
-        console.error("❌ Error fetching seeList:", err);
+        console.error("❌ Error fetching SeeList:", err);
       } finally {
         setLoading(false);
       }
@@ -41,34 +41,30 @@ function SeeList() {
 
   return (
     <div className="p-6">
-      <h1 className="text-xl font-bold">Saved Jobs</h1>
+      <h1 className="text-xl font-bold mb-4">My SeeList</h1>
 
-      {loading && <p className="mt-4 text-gray-600">Loading...</p>}
-
-      <div className="mt-6">
-        {jobs.length === 0 && !loading && (
-          <p className="text-gray-500">No saved jobs yet.</p>
-        )}
-        {jobs.map((job) => (
-          <div
-            key={job.id}
-            className="p-4 border rounded mb-4 shadow bg-white"
-          >
-            <h2 className="font-semibold">{job.title}</h2>
-            <p className="text-sm">{job.description}</p>
-            <a
-              href={
-                job.metadata.find((m) => m.name === "external_url")?.value || "#"
-              }
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-blue-500 text-sm underline"
+      {loading ? (
+        <p>Loading your saved jobs...</p>
+      ) : savedJobs.length === 0 ? (
+        <p className="text-gray-600">You haven’t saved any jobs yet.</p>
+      ) : (
+        <div className="space-y-4">
+          {savedJobs.map((job) => (
+            <div
+              key={job.id}
+              className="bg-white shadow-md rounded-lg p-4 border"
             >
-              View More
-            </a>
-          </div>
-        ))}
-      </div>
+              <h2 className="font-semibold text-lg">{job.title}</h2>
+              <p className="mt-1 text-sm">{job.description}</p>
+              <p className="text-xs text-gray-600 mt-2">
+                {(job.metadata || [])
+                  .map((a) => `${a.name}: ${a.value}`)
+                  .join(", ")}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
