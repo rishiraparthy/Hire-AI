@@ -2,18 +2,17 @@
 import React, { useEffect, useState } from "react";
 import { auth, db } from "../firebase";
 import { doc, getDoc } from "firebase/firestore";
-import jobsData from "./genius_items.json"; // ✅ local dataset
+import jobsData from "./genius_items.json"; // local dataset
 
 function SeeList() {
   const [savedJobs, setSavedJobs] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchSeeList = async () => {
       const user = auth.currentUser;
       if (!user) return;
 
-      setLoading(true);
       try {
         const userRef = doc(db, "users", user.uid);
         const snapshot = await getDoc(userRef);
@@ -41,10 +40,10 @@ function SeeList() {
 
   return (
     <div className="p-6">
-      <h1 className="text-xl font-bold mb-4">My SeeList</h1>
+      <h1 className="text-2xl font-bold text-gray-800 mb-6">My SeeList</h1>
 
       {loading ? (
-        <p>Loading your saved jobs...</p>
+        <p className="text-gray-600">Loading your saved jobs...</p>
       ) : savedJobs.length === 0 ? (
         <p className="text-gray-600">You haven’t saved any jobs yet.</p>
       ) : (
@@ -52,11 +51,11 @@ function SeeList() {
           {savedJobs.map((job) => (
             <div
               key={job.id}
-              className="bg-white shadow-md rounded-lg p-4 border"
+              className="bg-white border border-gray-200 rounded-lg p-5 shadow-sm hover:shadow-md transition-shadow"
             >
-              <h2 className="font-semibold text-lg">{job.title}</h2>
-              <p className="mt-1 text-sm">{job.description}</p>
-              <p className="text-xs text-gray-600 mt-2">
+              <h2 className="font-semibold text-lg text-gray-900">{job.title}</h2>
+              <p className="mt-1 text-sm text-gray-700">{job.description}</p>
+              <p className="text-xs text-gray-500 mt-2">
                 {(job.metadata || [])
                   .map((a) => `${a.name}: ${a.value}`)
                   .join(", ")}
