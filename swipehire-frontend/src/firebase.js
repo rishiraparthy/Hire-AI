@@ -3,12 +3,12 @@ import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyBXl6hLGltCZ7Z-ArLIGOtkxit6lBjMjKk",
+  apiKey: "token",
   authDomain: "swipehire-ai.firebaseapp.com",
   projectId: "swipehire-ai",
   storageBucket: "swipehire-ai.appspot.com",   // ✅ check this
-  messagingSenderId: "57557769601",
-  appId: "1:57557769601:web:9c552ab3ad6d51dd2cdc80",
+  messagingSenderId: "id",
+  appId: "id",
   measurementId: "G-S68N1TP0JS"
 };
 
